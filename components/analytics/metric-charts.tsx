@@ -30,12 +30,12 @@ export function RevenueChart({ data }: { data: SeriesRow[] }) {
   return <ChartShell label="Evolución mensual presupuestada, facturada y cobrada">{({ width, height }) => <ComposedChart width={width} height={height} data={rows} margin={{ top: 12, right: 16, left: 2, bottom: 4 }}>
     <defs><linearGradient id="vase-revenue-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#16a34a" stopOpacity={0.14} /><stop offset="100%" stopColor="#16a34a" stopOpacity={0} /></linearGradient></defs>
     <CartesianGrid vertical={false} stroke={SVG_COLORS.grid} strokeDasharray="3 5" />
-    <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={false} dy={8} />
-    <YAxis tick={tick} tickFormatter={compact} tickLine={false} axisLine={false} width={58} />
+    <XAxis xAxisId={0} type="category" orientation="bottom" dataKey="label" tick={tick} tickLine={false} axisLine={false} dy={8} height={30} />
+    <YAxis yAxisId={0} type="number" orientation="left" tick={tick} tickFormatter={compact} tickLine={false} axisLine={false} width={58} />
     <Tooltip content={<RevenueTooltip />} cursor={{ stroke: SVG_COLORS.axis, strokeOpacity: 0.2 }} />
     <Legend content={<ChartLegend />} verticalAlign="top" align="right" height={34} />
-    <Area type="monotone" dataKey="presupuestado" stroke="none" fill="url(#vase-revenue-fill)" isAnimationActive={animate} animationDuration={420} animationEasing="ease-out" />
-    {SERIES.map((series) => <Line key={series.key} type="monotone" dataKey={series.key} name={series.label} stroke={series.color} strokeWidth={2.5} dot={{ r: 3, fill: series.color, stroke: SVG_COLORS.surface, strokeWidth: 2 }} activeDot={{ r: 5, stroke: SVG_COLORS.surface, strokeWidth: 3 }} isAnimationActive={animate} animationDuration={420} animationEasing="ease-out" />)}
+    <Area xAxisId={0} yAxisId={0} type="monotone" dataKey="presupuestado" stroke="none" fill="url(#vase-revenue-fill)" isAnimationActive={animate} animationDuration={420} animationEasing="ease-out" />
+    {SERIES.map((series) => <Line key={series.key} xAxisId={0} yAxisId={0} type="monotone" dataKey={series.key} name={series.label} stroke={series.color} strokeWidth={2.5} dot={{ r: 3, fill: series.color, stroke: SVG_COLORS.surface, strokeWidth: 2 }} activeDot={{ r: 5, stroke: SVG_COLORS.surface, strokeWidth: 3 }} isAnimationActive={animate} animationDuration={420} animationEasing="ease-out" />)}
   </ComposedChart>}</ChartShell>;
 }
 
@@ -45,10 +45,10 @@ export function VerticalBarChart({ data, format = "number", semantic = false }: 
   if (!rows.length || rows.every((row) => row.value === 0)) return <EmptyChart />;
   return <ChartShell label="Gráfico de barras vertical">{({ width, height }) => <BarChart width={width} height={height} data={rows} margin={{ top: 26, right: 12, left: 0, bottom: 6 }} barCategoryGap="28%">
     <CartesianGrid vertical={false} stroke={SVG_COLORS.grid} strokeDasharray="3 5" />
-    <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={false} dy={8} interval={0} />
-    <YAxis tick={tick} tickFormatter={(value) => format === "m2" ? `${compact(value)} m²` : compact(value)} tickLine={false} axisLine={false} width={64} allowDecimals={format !== "number"} />
+    <XAxis xAxisId={0} type="category" orientation="bottom" dataKey="label" tick={tick} tickLine={false} axisLine={false} dy={8} interval={0} height={30} />
+    <YAxis yAxisId={0} type="number" orientation="left" tick={tick} tickFormatter={(value) => format === "m2" ? `${compact(value)} m²` : compact(value)} tickLine={false} axisLine={false} width={64} allowDecimals={format !== "number"} />
     <Tooltip content={<ValueTooltip format={format} suffix={semantic ? " OT" : undefined} />} cursor={{ fill: SVG_COLORS.axis, fillOpacity: 0.04 }} />
-    <Bar dataKey="value" name="Valor" radius={[8, 8, 3, 3]} maxBarSize={92} isAnimationActive={animate} animationDuration={380} animationEasing="ease-out">{rows.map((row) => <Cell key={row.label} fill={row.color} />)}<LabelList dataKey="value" position="top" formatter={(value: number) => format === "m2" ? formatM2(value) : compact(value)} fill={SVG_COLORS.axis} fontSize={11} fontWeight={600} /></Bar>
+    <Bar xAxisId={0} yAxisId={0} minPointSize={0} dataKey="value" name="Valor" radius={[8, 8, 3, 3]} maxBarSize={92} isAnimationActive={animate} animationDuration={380} animationEasing="ease-out">{rows.map((row) => <Cell key={row.label} fill={row.color} />)}<LabelList dataKey="value" position="top" formatter={(value: number) => format === "m2" ? formatM2(value) : compact(value)} fill={SVG_COLORS.axis} fontSize={11} fontWeight={600} /></Bar>
   </BarChart>}</ChartShell>;
 }
 
@@ -58,10 +58,10 @@ export function HorizontalBarChart({ data, format = "money" }: { data: BarRow[];
   if (!rows.length || rows.every((row) => row.value === 0)) return <EmptyChart />;
   return <ChartShell label="Cobros agrupados por medio de pago">{({ width, height }) => <BarChart width={width} height={height} layout="vertical" data={rows} margin={{ top: 8, right: 54, left: 12, bottom: 8 }} barCategoryGap="30%">
     <CartesianGrid horizontal={false} stroke={SVG_COLORS.grid} strokeDasharray="3 5" />
-    <XAxis type="number" tick={tick} tickFormatter={compact} tickLine={false} axisLine={false} />
-    <YAxis type="category" dataKey="label" tick={tick} tickLine={false} axisLine={false} width={112} />
+    <XAxis xAxisId={0} type="number" orientation="bottom" height={30} tick={tick} tickFormatter={compact} tickLine={false} axisLine={false} />
+    <YAxis yAxisId={0} type="category" orientation="left" dataKey="label" tick={tick} tickLine={false} axisLine={false} width={112} />
     <Tooltip content={<ValueTooltip format={format} />} cursor={{ fill: SVG_COLORS.axis, fillOpacity: 0.04 }} />
-    <Bar dataKey="value" name="Cobrado" radius={[3, 8, 8, 3]} maxBarSize={38} isAnimationActive={animate} animationDuration={380} animationEasing="ease-out">{rows.map((row) => <Cell key={row.label} fill={row.color} />)}<LabelList dataKey="value" position="right" formatter={(value: number) => format === "money" ? compact(value) : value} fill={SVG_COLORS.axis} fontSize={11} fontWeight={600} /></Bar>
+    <Bar xAxisId={0} yAxisId={0} minPointSize={0} dataKey="value" name="Cobrado" radius={[3, 8, 8, 3]} maxBarSize={38} isAnimationActive={animate} animationDuration={380} animationEasing="ease-out">{rows.map((row) => <Cell key={row.label} fill={row.color} />)}<LabelList dataKey="value" position="right" formatter={(value: number) => format === "money" ? compact(value) : value} fill={SVG_COLORS.axis} fontSize={11} fontWeight={600} /></Bar>
   </BarChart>}</ChartShell>;
 }
 
