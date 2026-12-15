@@ -3,7 +3,7 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { priceList } from "@/lib/mock-data";
+import type { PriceListItem } from "@/types";
 import { formatARS, formatDate } from "@/lib/format";
 import { Plus, History, Pencil, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
@@ -13,18 +13,21 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
 export default function PreciosPage() {
-  const [products, setProducts] = useState(priceList);
-  const [history, setHistory] = useState<Record<string, Array<(typeof priceList)[number]>>>({});
-  const [historyProduct, setHistoryProduct] = useState<(typeof priceList)[number] | null>(null);
+  const [products, setProducts] = useState<PriceListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const loadProducts = () => fetch("/api/products").then((r) => (r.ok ? r.json() : Promise.reject(r))).then((payload) => { const rows = (payload.data ?? []) as Array<PriceListItem & { historial?: PriceListItem[] }>; setProducts(rows); setHistory(Object.fromEntries(rows.map((row) => [row.id, row.historial ?? []]))); }).catch(() => setError("No se pudo cargar la lista de precios.")).finally(() => setLoading(false));
+  const [history, setHistory] = useState<Record<string, Array<PriceListItem>>>({});
+  const [historyProduct, setHistoryProduct] = useState<PriceListItem | null>(null);
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<(typeof priceList)[number] | null>(null);
+  const [editing, setEditing] = useState<PriceListItem | null>(null);
   const [form, setForm] = useState({ nombre: "", categoria: "SIMPLE", precioM2: "", precioMl: "", vigenteDesde: new Date().toISOString().slice(0, 10) });
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [categories, setCategories] = useState<string[]>(["SIMPLE", "DVH", "TEMPLADO", "PULIDO", "SOLO_CORTE", "DISTRIBUCION"]);
+  useEffect(() => { loadProducts(); }, []);
   useEffect(() => { fetch("/api/categories").then((r) => r.json()).then((payload) => { if (payload.data?.length) setCategories(payload.data.map((item: { nombre: string }) => item.nombre)); }).catch(() => {}); }, []);
-  function startEdit(p: (typeof priceList)[number]) { setEditing(p); setForm({ nombre: p.producto, categoria: p.categoria, precioM2: String(p.precioM2), precioMl: p.precioMl ? String(p.precioMl) : "", vigenteDesde: p.vigenteDesde }); setOpen(true); }
-  async function submit(e: React.FormEvent) { e.preventDefault(); setError(""); const payload = { ...form, precioM2: Number(form.precioM2), precioMl: form.precioMl ? Number(form.precioMl) : "" }; const response = await fetch("/api/products", { method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editing ? { ...payload, id: editing.id } : payload) }); if (!response.ok) { setError((await response.json()).error ?? "No se pudo guardar"); return; } if (editing) setHistory((items) => ({ ...items, [editing.id]: [...(items[editing.id] ?? []), editing] })); setProducts((items) => editing ? items.map((item) => item.id === editing.id ? { ...item, producto: form.nombre, categoria: form.categoria as any, precioM2: Number(form.precioM2), precioMl: form.precioMl ? Number(form.precioMl) : undefined, vigenteDesde: form.vigenteDesde } : item) : [...items, { id: `local-${Date.now()}`, producto: form.nombre, categoria: form.categoria as any, precioM2: Number(form.precioM2), precioMl: form.precioMl ? Number(form.precioMl) : undefined, vigenteDesde: form.vigenteDesde }]); setSaved(true); setTimeout(() => { setOpen(false); setSaved(false); setEditing(null); }, 700); }
+  function startEdit(p: PriceListItem) { setEditing(p); setForm({ nombre: p.producto, categoria: p.categoria, precioM2: String(p.precioM2), precioMl: p.precioMl ? String(p.precioMl) : "", vigenteDesde: p.vigenteDesde }); setOpen(true); }
+  async function submit(e: React.FormEvent) { e.preventDefault(); setError(""); const payload = { ...form, precioM2: Number(form.precioM2), precioMl: form.precioMl ? Number(form.precioMl) : "" }; const response = await fetch("/api/products", { method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editing ? { ...payload, id: editing.id } : payload) }); if (!response.ok) { setError((await response.json()).error ?? "No se pudo guardar"); return; } await loadProducts(); setSaved(true); setTimeout(() => { setOpen(false); setSaved(false); setEditing(null); }, 700); }
   async function remove(id: string) { if (!window.confirm("¿Eliminar este producto de la lista?")) return; const response = await fetch(`/api/products?id=${id}`, { method: "DELETE" }); if (!response.ok) { setError("No se pudo eliminar el producto"); return; } setProducts((items) => items.filter((item) => item.id !== id)); }
   return (
     <div className="space-y-6">
