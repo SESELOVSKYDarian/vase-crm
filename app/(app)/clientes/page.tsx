@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Plus, Users } from "lucide-react";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { clients, balanceForClient } from "@/lib/mock-data";
+import type { Client } from "@/types";
 import { formatARS } from "@/lib/format";
 
 export default function ClientesPage() {
@@ -20,7 +20,12 @@ export default function ClientesPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ razonSocial: "", cuit: "", condicionIva: "RESPONSABLE_INSCRIPTO", domicilio: "", telefono: "", email: "", contacto: "" });
   const [error, setError] = useState("");
-  async function submit(e: React.FormEvent) { e.preventDefault(); setError(""); const response = await fetch("/api/clients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }); if (!response.ok) { setError((await response.json()).error ?? "No se pudo crear el cliente"); return; } setOpen(false); setForm({ razonSocial: "", cuit: "", condicionIva: "RESPONSABLE_INSCRIPTO", domicilio: "", telefono: "", email: "", contacto: "" }); }
+  const [clients, setClients] = useState<Array<Client & { saldo: number }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const load = () => fetch("/api/clients").then((r) => (r.ok ? r.json() : Promise.reject(r))).then((payload) => { setClients(payload.data ?? []); setLoadError(""); }).catch(() => setLoadError("No se pudieron cargar los clientes.")).finally(() => setLoading(false));
+  useEffect(() => { load(); }, []);
+  async function submit(e: React.FormEvent) { e.preventDefault(); setError(""); const response = await fetch("/api/clients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }); if (!response.ok) { setError((await response.json()).error ?? "No se pudo crear el cliente"); return; } setOpen(false); load(); setForm({ razonSocial: "", cuit: "", condicionIva: "RESPONSABLE_INSCRIPTO", domicilio: "", telefono: "", email: "", contacto: "" }); }
 
   const filtered = clients.filter((c) =>
     [c.razonSocial, c.cuit, c.codigoCliente].join(" ").toLowerCase().includes(query.toLowerCase())
@@ -31,7 +36,7 @@ export default function ClientesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight">Clientes</h1>
-          <p className="text-sm text-muted-foreground">{clients.length} clientes registrados</p>
+          <p className="text-sm text-muted-foreground">{loading ? "Cargando…" : `${clients.length} clientes registrados`}</p>
         </div>
         <Button onClick={() => setOpen(true)}>
           <Plus className="h-4 w-4" /> Nuevo cliente
@@ -45,7 +50,8 @@ export default function ClientesPage() {
         className="max-w-sm"
       />
 
-      {filtered.length === 0 ? (
+      {loadError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}
+      {loading ? null : filtered.length === 0 ? (
         <EmptyState icon={Users} title="No se encontraron clientes" description="Probá con otro término de búsqueda o creá un cliente nuevo." />
       ) : (
         <Card className="overflow-hidden">
@@ -63,13 +69,13 @@ export default function ClientesPage() {
             </thead>
             <tbody>
               {filtered.map((c, i) => {
-                const saldo = balanceForClient(c.id);
+                const saldo = Number(c.saldo ?? 0);
                 return (
                   <motion.tr
                     key={c.id}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ delay: i * 0.03 }}
+                    transition={{ delay: Math.min(i, 20) * 0.03 }}
                     className="border-b border-border last:border-0 hover:bg-secondary/40 transition-colors"
                   >
                     <td className="px-4 py-3">
