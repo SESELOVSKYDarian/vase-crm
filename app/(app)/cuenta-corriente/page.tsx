@@ -1,18 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import { clients, accountMovements, getClient, balanceForClient } from "@/lib/mock-data";
 import { formatARS, formatDate } from "@/lib/format";
 import { motion } from "framer-motion";
 
+type Movement = {
+  id: string;
+  clientId: string;
+  fecha: string;
+  tipo: string;
+  referencia: string;
+  debe: string | number;
+  haber: string | number;
+  saldo: string | number;
+  client?: { razonSocial: string; codigoCliente: string } | null;
+};
+type ClientOption = { id: string; razonSocial: string };
+
+const tipoLabel: Record<string, string> = { PRESUPUESTO: "Presupuesto", FACTURA: "Factura", NOTA_CREDITO: "Nota de crédito", NOTA_DEBITO: "Nota de débito", PAGO: "Cobro", RETENCION: "Retención", AJUSTE: "Ajuste" };
+
 export default function CuentaCorrientePage() {
   const [clienteId, setClienteId] = useState("TODOS");
+  const [movements, setMovements] = useState<Movement[]>([]);
+  const [clients, setClients] = useState<ClientOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const movements = clienteId === "TODOS" ? accountMovements : accountMovements.filter((m) => m.clienteId === clienteId);
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/account-movements").then((r) => (r.ok ? r.json() : Promise.reject(r))),
+      fetch("/api/clients").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([movs, cls]) => { setMovements(movs?.data ?? []); setClients(cls?.data ?? []); })
+      .catch(() => setError("No se pudo cargar la cuenta corriente."))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const totalDeuda = clients.reduce((acc, c) => acc + Math.max(balanceForClient(c.id), 0), 0);
+  const visible = clienteId === "TODOS" ? movements : movements.filter((m) => m.clientId === clienteId);
+
+  const totalDeuda = useMemo(() => {
+    const balances = new Map<string, number>();
+    for (const m of movements) balances.set(m.clientId, (balances.get(m.clientId) ?? 0) + Number(m.debe) - Number(m.haber));
+    return [...balances.values()].reduce((acc, value) => acc + Math.max(value, 0), 0);
+  }, [movements]);
 
   return (
     <div className="space-y-6">
@@ -31,8 +63,10 @@ export default function CuentaCorrientePage() {
 
       <Card className="p-4 border-vase-green/30 bg-vase-green-soft/30 max-w-sm">
         <p className="text-xs text-muted-foreground">Deuda total de clientes</p>
-        <p className="mt-1 text-xl font-bold tabular-nums">{formatARS(totalDeuda)}</p>
+        <p className="mt-1 text-xl font-bold tabular-nums">{loading ? "—" : formatARS(totalDeuda)}</p>
       </Card>
+
+      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       <Card className="overflow-hidden">
         <table className="w-full text-sm">
@@ -48,23 +82,26 @@ export default function CuentaCorrientePage() {
             </tr>
           </thead>
           <tbody>
-            {movements.map((m, i) => (
+            {visible.map((m, i) => (
               <motion.tr
                 key={m.id}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ delay: i * 0.02 }}
+                transition={{ delay: Math.min(i, 20) * 0.02 }}
                 className="border-b border-border last:border-0 hover:bg-secondary/40"
               >
                 <td className="px-4 py-2.5 text-muted-foreground">{formatDate(m.fecha)}</td>
-                <td className="px-4 py-2.5 font-medium">{getClient(m.clienteId)?.razonSocial}</td>
-                <td className="px-4 py-2.5">{m.tipo}</td>
+                <td className="px-4 py-2.5 font-medium">{m.client?.razonSocial ?? "—"}</td>
+                <td className="px-4 py-2.5">{tipoLabel[m.tipo] ?? m.tipo}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{m.referencia}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{m.debe ? formatARS(m.debe) : "—"}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums text-vase-green">{m.haber ? formatARS(m.haber) : "—"}</td>
-                <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatARS(m.saldo)}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{Number(m.debe) ? formatARS(Number(m.debe)) : "—"}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums text-vase-green">{Number(m.haber) ? formatARS(Number(m.haber)) : "—"}</td>
+                <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatARS(Number(m.saldo))}</td>
               </motion.tr>
             ))}
+            {!loading && !visible.length && (
+              <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-muted-foreground">Sin movimientos para este cliente.</td></tr>
+            )}
           </tbody>
         </table>
       </Card>
