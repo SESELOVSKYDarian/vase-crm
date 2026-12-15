@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -22,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (parsed.data.decision !== "APROBADO") return { quote: updated, workOrder: null };
     const existing = await tx.workOrder.findUnique({ where: { quoteId: id } });
     if (existing) return { quote: updated, workOrder: existing };
-    const order = await tx.workOrder.create({ data: { numero: `OT-${Date.now()}`, quoteId: quote.id, clientId: quote.clientId, obra: quote.obra, categoria: quote.tipo === "DVH" ? "DVH" : "SIMPLE", fechaEntrega: quote.fechaEntrega, items: { create: quote.items.map((item) => ({ productoNombre: item.productoNombre, cantidad: item.cantidad, anchoMm: item.anchoMm, altoMm: item.altoMm, m2: Number(item.anchoMm * item.altoMm * item.cantidad) / 1_000_000 })) } } });
+    const order = await tx.workOrder.create({ data: { numero: await nextWorkOrderNumber(tx), quoteId: quote.id, clientId: quote.clientId, obra: quote.obra, categoria: quote.tipo === "DVH" ? "DVH" : "SIMPLE", fechaEntrega: quote.fechaEntrega, items: { create: quote.items.map((item) => ({ productoNombre: item.productoNombre, cantidad: item.cantidad, anchoMm: item.anchoMm, altoMm: item.altoMm, m2: Number(item.anchoMm * item.altoMm * item.cantidad) / 1_000_000 })) } } });
     await tx.cutOrder.create({ data: { workOrderId: order.id } });
     if (quote.tipo === "DVH") await tx.assemblyOrder.create({ data: { workOrderId: order.id } });
     return { quote: updated, workOrder: order };
@@ -34,4 +35,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const detail = process.env.NODE_ENV === "development" && error instanceof Error ? error.message : "La base de datos no pudo crear la OT. Verificá la migración Prisma y los datos del presupuesto.";
     return NextResponse.json({ error: detail }, { status: 500 });
   }
+}
+
+// Correlativo OT-0001, OT-0002… Ignora los números viejos basados en timestamp (OT-1787…).
+async function nextWorkOrderNumber(tx: Prisma.TransactionClient) {
+  const rows = await tx.workOrder.findMany({ select: { numero: true } });
+  const last = rows.reduce((max, row) => { const match = /^OT-(\d{1,6})$/.exec(row.numero); return match ? Math.max(max, Number(match[1])) : max; }, 0);
+  return `OT-${String(last + 1).padStart(4, "0")}`;
 }
